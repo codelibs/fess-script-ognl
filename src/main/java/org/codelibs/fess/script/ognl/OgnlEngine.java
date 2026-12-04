@@ -20,6 +20,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
+import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.codelibs.core.lang.StringUtil;
@@ -339,8 +340,13 @@ public class OgnlEngine extends AbstractScriptEngine {
             throw e;
         } catch (final Exception e) {
             auditFailure(expression, template, e);
-            logger.warn("Failed to evaluate ognl script: job={}, {} => {}", describeCurrentJob(), abbreviateScript(template),
-                    safeParamMap.keySet(), e);
+            if (ExceptionUtils.indexOfType(e, InterruptedException.class) < 0) {
+                logger.warn("Failed to evaluate ognl script: job={}, {} => {}", describeCurrentJob(), abbreviateScript(template),
+                        safeParamMap.keySet(), e);
+            } else if (logger.isDebugEnabled()) {
+                // a stopped job: whoever ran the script reports it
+                logger.debug("Script was interrupted: job={}", describeCurrentJob(), e);
+            }
             // A failure has to leave the method as a failure. Returning null made it
             // indistinguishable from an expression that evaluates to null, so a scheduled job
             // whose expression does not even parse was recorded as ok in the job log. The message

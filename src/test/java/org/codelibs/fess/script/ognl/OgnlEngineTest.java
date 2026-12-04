@@ -23,6 +23,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.codelibs.fess.exception.JobProcessingException;
 import org.codelibs.fess.exception.ScriptEngineException;
 import org.codelibs.fess.util.ComponentUtil;
@@ -1227,6 +1228,42 @@ public class OgnlEngineTest extends UnitScriptTestCase {
                 () -> engine.evaluate("'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'", new HashMap<>())));
         assertTrue("the length warning must name the job as well: " + messages,
                 messages.stream().anyMatch(m -> m.contains("job=Long Expression Job(id=J2)")));
+    }
+
+    @Test
+    public void test_evaluate_interruptionIsNotReportedAsAFailedScript() {
+        // Stopping a running job interrupts its thread; the scheduler reports that itself.
+        try {
+            final List<String> messages = captureWarnings(() -> {
+                final ScriptEngineException e = org.junit.jupiter.api.Assertions.assertThrows(ScriptEngineException.class, () -> ognlEngine
+                        .evaluate("@java.lang.Thread@currentThread().interrupt(), @java.lang.Thread@sleep(1000L)", new HashMap<>()));
+                // the scheduler tells a stopped job from a failed one by the causes
+                assertTrue("the interruption must stay in the causes: " + e,
+                        ExceptionUtils.indexOfType(e, InterruptedException.class) >= 0);
+            });
+            assertTrue("stopping a job must not warn about its script: " + messages, messages.isEmpty());
+        } finally {
+            Thread.interrupted();
+        }
+    }
+
+    @Test
+    public void test_evaluate_wrappedInterruptionIsNotReportedAsAFailedScript() {
+        // Blocking calls often hand an interruption on as the cause of an unchecked exception.
+        final Map<String, Object> params = new HashMap<>();
+        params.put("task", new InterruptedTask());
+        final List<String> messages = captureWarnings(() -> {
+            final ScriptEngineException e = org.junit.jupiter.api.Assertions.assertThrows(ScriptEngineException.class,
+                    () -> ognlEngine.evaluate("task.run()", params));
+            assertTrue("the interruption must stay in the causes: " + e, ExceptionUtils.indexOfType(e, InterruptedException.class) >= 0);
+        });
+        assertTrue("stopping a job must not warn about its script: " + messages, messages.isEmpty());
+    }
+
+    public static class InterruptedTask {
+        public void run() {
+            throw new IllegalStateException("wrapper", new InterruptedException());
+        }
     }
 
     @Test
