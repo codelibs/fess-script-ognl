@@ -12,6 +12,9 @@ on:
   # request) must build too, otherwise only the bottom of the stack is verified.
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
