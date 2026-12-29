@@ -157,8 +157,10 @@ Watch for:
 - **No statements or control flow.** No `if`/`for`/`while`, no multi-statement blocks. Use the
   ternary operator (`cond ? a : b`) for conditionals.
 - **No Elvis operator (`?:`).** `value ?: "default"` is not supported.
-- **No safe navigation (`?.`).** `a?.b` is not supported; a null-checking ternary
-  (`a != null ? a.b : null`) is the equivalent.
+- **Safe navigation (`?.`) is rarely needed, and differs from Groovy's.** Properties of `null` are
+  already `null`. To call a method on a value that may be `null`, the `?.` has to be the last step of
+  the chain, where it covers the whole chain: `a.b?.toString()` works, `a?.toString().length()` does
+  not.
 - **Groovy-style string interpolation is not an error — it is worse.** `"x${id}"` is valid OGNL
   syntax, but OGNL does not interpolate it: it evaluates to the literal string `x${id}`, including
   the unexpanded `${id}`. There is no exception or warning to catch the mistake; the field is
@@ -205,14 +207,21 @@ name uses `$`, not `.` (for example, `java.util.Map$Entry`), so a prefix such as
 does not admit `Map.Entry`. If an expression needs a specific nested class in `strict` mode, add
 its full binary name (with `$`) to `script.ognl.allowed.classes` explicitly.
 
-## Why OGNL 3.4.7
+## Null Values and Property Names
 
-This plugin pins to OGNL 3.4.7 deliberately; do not bump it without checking this first. OGNL
-3.4.9 and later removed the null-chain short-circuit in property access: evaluating `a.b.c` when
-`a.b` is `null` returns `null` on 3.4.7, but **throws** on 3.4.9+. Fess data store expressions
-routinely read fields that may be absent on a given document, producing exactly this pattern of
-null intermediate values. Upgrading past 3.4.7 would turn ordinary missing fields into warnings
-and dropped values across otherwise unremarkable documents.
+A property or index access on a `null` value evaluates to `null`: `file.description` is `null`
+when `file` is `null`. Calling a method on `null`, such as `file.name.length()` with no name, fails.
+
+OGNL itself dropped this behaviour in 3.4.9 and throws instead. Crawled documents have missing
+values all the time, so this plugin restores it on the parsed expression (`NullSafeNavigation`).
+An expression evaluated from a string, such as `"a.b"(#root)`, is not covered.
+
+Reading a property ignores the case of its name when nothing matches it exactly:
+`author.emailaddress` reads `getEmailAddress()`. OGNL made names case sensitive in 3.4.17, and this
+plugin restores the lookup (`CaseInsensitivePropertyResolver`). Method calls such as
+`name.toUpperCase()`, assignments and map keys are case sensitive.
+
+See [UPGRADING.md](UPGRADING.md) when you upgrade from 15.10 or earlier.
 
 ## License
 

@@ -39,6 +39,7 @@ import ognl.ClassResolver;
 import ognl.MemberAccess;
 import ognl.Ognl;
 import ognl.OgnlContext;
+import ognl.OgnlRuntime;
 
 /**
  * Script engine that evaluates OGNL (Object-Graph Navigation Language) expressions.
@@ -102,6 +103,11 @@ public class OgnlEngine extends AbstractScriptEngine {
 
     private OgnlExpressionCache expressionCache = new OgnlExpressionCache(1000);
 
+    static {
+        // applies to every evaluation by the OGNL bundled in this plugin
+        OgnlRuntime.setPropertyResolver(new CaseInsensitivePropertyResolver());
+    }
+
     /**
      * Creates a new {@link OgnlEngine}.
      */
@@ -114,11 +120,6 @@ public class OgnlEngine extends AbstractScriptEngine {
      */
     @PostConstruct
     public void init() {
-        if (!isExpressionCompilerAvailable()) {
-            logger.error("javassist is not available. The ognl script engine cannot evaluate any expression."
-                    + " javassist is normally provided by org.lastaflute:lasta-di in WEB-INF/lib.");
-        }
-
         expressionCacheSize = getConfigValueAsInt("script.ognl.cache.size", expressionCacheSize, 1);
         maxScriptLogLength = getConfigValueAsInt("script.ognl.max.log.length", maxScriptLogLength, 3);
         expressionMaxLength = getConfigValueAsInt("script.ognl.expression.max.length", expressionMaxLength, 1);
@@ -146,20 +147,6 @@ public class OgnlEngine extends AbstractScriptEngine {
         final String effectiveMode = strict ? MODE_STRICT : MODE_COMPAT;
         logger.info("ognl script engine: mode={}, cacheSize={}, expressionMaxLength={}", effectiveMode, expressionCacheSize,
                 expressionMaxLength);
-    }
-
-    /**
-     * Returns whether javassist, which ognl requires for its expression compiler, is on the classpath.
-     *
-     * @return true when javassist is available
-     */
-    protected static boolean isExpressionCompilerAvailable() {
-        try {
-            Class.forName("javassist.ClassPool");
-            return true;
-        } catch (final Throwable t) {
-            return false;
-        }
     }
 
     /**
@@ -326,7 +313,7 @@ public class OgnlEngine extends AbstractScriptEngine {
         }
         CachedExpression expression = null;
         try {
-            expression = expressionCache.get(template, Ognl::parseExpression);
+            expression = expressionCache.get(template, text -> NullSafeNavigation.apply(Ognl.parseExpression(text)));
             final Object value = Ognl.getValue(expression.getNode(), createContext(bindingMap), bindingMap);
             if (expression.markSuccessAudited()) {
                 logScriptExecution(template, "success");

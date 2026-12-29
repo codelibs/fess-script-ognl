@@ -784,29 +784,17 @@ public class OgnlEngineTest extends UnitScriptTestCase {
         assertNull(ognlEngine.evaluate("person.address.city", params));
     }
 
-    // pom.xml pins ognl.version to 3.4.7 deliberately: OGNL 3.4.9+ removed the null-chain
-    // short-circuit in property access, so evaluating "a.b.c" when "a.b" is null THROWS on
-    // 3.4.9+ instead of returning null as it does on 3.4.7. Fess data store expressions
-    // routinely read fields that may be absent on a given document, producing exactly this
-    // pattern of null intermediate values (see "Why OGNL 3.4.7" in README.md).
-    //
-    // OgnlEngine.evaluate() swallows every failure and returns null, so a test written
-    // against evaluate() (like test_evaluate_nullPropertyAccess above) cannot tell a
-    // 3.4.7-style null short-circuit apart from a 3.4.9+-style thrown exception - both come
-    // back as null. This test calls ognl.Ognl directly, bypassing evaluate()'s null-swallowing,
-    // so it fails loudly if this plugin is ever built against ognl 3.4.9 or later.
-    //
-    // Do not delete this test to make a version bump pass; if it fails after bumping
-    // ognl.version, that failure is the point - it means the null-chain regression this pin
-    // exists to avoid is back.
+    // OGNL 3.4.9+ throws when "a.b.c" reaches a null "a.b"; NullSafeNavigation restores null. This
+    // calls ognl directly because evaluate() turns a failure into an exception of its own, so it
+    // names the cause if a later OGNL changes the tree in a way the rewrite no longer covers.
     @Test
-    public void test_ognl347Pin_nullPropertyChainDoesNotThrow() throws Exception {
+    public void test_nullPropertyChainDoesNotThrow() throws Exception {
         final Map<String, Object> a = new HashMap<>();
         a.put("b", null); // "a.b" is present as a key but its value is null.
         final Map<String, Object> root = new HashMap<>();
         root.put("a", a);
 
-        final Object node = ognl.Ognl.parseExpression("a.b.c");
+        final Object node = NullSafeNavigation.apply(ognl.Ognl.parseExpression("a.b.c"));
         final Object value = ognl.Ognl.getValue(node, root);
 
         assertNull(value);
@@ -1264,12 +1252,6 @@ public class OgnlEngineTest extends UnitScriptTestCase {
         public void run() {
             throw new IllegalStateException("wrapper", new InterruptedException());
         }
-    }
-
-    @Test
-    public void test_isExpressionCompilerAvailable() {
-        // javassist reaches Fess through org.lastaflute:lasta-di and is required by ognl.
-        assertTrue("javassist must be on the classpath", OgnlEngine.isExpressionCompilerAvailable());
     }
 
     @Test
