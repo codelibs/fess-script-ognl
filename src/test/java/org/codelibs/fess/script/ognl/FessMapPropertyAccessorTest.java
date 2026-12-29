@@ -17,6 +17,7 @@ package org.codelibs.fess.script.ognl;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.TreeMap;
 
 import org.junit.jupiter.api.Test;
 
@@ -48,6 +49,16 @@ public class FessMapPropertyAccessorTest extends UnitScriptTestCase {
             // the method is still the way to ask the map itself
             assertEquals(5, evaluate(mode, "file.size()", file));
         }
+    }
+
+    @Test
+    public void test_mapPropertyOfSortedMapWithOtherKeys() {
+        final Map<Integer, String> numbered = new TreeMap<>(Map.of(1, "a"));
+        final OgnlEngine engine = new OgnlEngine();
+        engine.init();
+        // the map cannot even be asked whether it has a String key
+        assertEquals(1, engine.evaluate("numbered.size", Map.of("numbered", numbered)));
+        assertEquals(false, engine.evaluate("numbered.isEmpty", Map.of("numbered", numbered)));
     }
 
     @Test

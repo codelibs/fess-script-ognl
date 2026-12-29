@@ -40,9 +40,18 @@ public class FessMapPropertyAccessor extends MapPropertyAccessor {
 
     @Override
     public Object getProperty(final OgnlContext context, final Object target, final Object name) throws OgnlException {
-        if (name instanceof String && target instanceof final Map<?, ?> map && map.containsKey(name)) {
+        if (name instanceof String && target instanceof final Map<?, ?> map && hasKey(map, name)) {
             return map.get(name);
         }
         return super.getProperty(context, target, name);
+    }
+
+    private static boolean hasKey(final Map<?, ?> map, final Object name) {
+        try {
+            return map.containsKey(name);
+        } catch (final ClassCastException e) {
+            // a sorted map with keys of another type, which cannot hold the name
+            return false;
+        }
     }
 }
