@@ -62,6 +62,23 @@ public class CaseInsensitivePropertyResolverTest extends UnitScriptTestCase {
         }
     }
 
+    public static class Recorder {
+        public String field;
+
+        private String name;
+
+        private String appended;
+
+        public void append(final String value) {
+            appended = value;
+        }
+
+        public Recorder setName(final String value) {
+            name = value;
+            return this;
+        }
+    }
+
     private static Object evaluate(final String mode, final String expression) {
         final OgnlEngine engine = new OgnlEngine();
         engine.setMode(mode);
@@ -126,5 +143,25 @@ public class CaseInsensitivePropertyResolverTest extends UnitScriptTestCase {
         // java.lang.Class is on the strict mode deny list
         assertEquals(Author.class.getName(), evaluate("compat", "author.class.NAME"));
         assertFails("strict", "author.class.NAME");
+    }
+
+    @Test
+    public void test_assignmentReachesOnlySettersAndFields() {
+        for (final String mode : new String[] { "compat", "strict" }) {
+            final OgnlEngine engine = new OgnlEngine();
+            engine.setMode(mode);
+            engine.init();
+            final Recorder recorder = new Recorder();
+            final Map<String, Object> params = new HashMap<>();
+            params.put("recorder", recorder);
+
+            engine.evaluate("recorder.name = \"a\"", params);
+            assertEquals(mode, "a", recorder.name);
+            engine.evaluate("recorder.field = \"b\"", params);
+            assertEquals(mode, "b", recorder.field);
+            // assigning to the name of another method would invoke it without OGNL's blocked method list
+            Assertions.assertThrows(ScriptEngineException.class, () -> engine.evaluate("recorder.append = \"c\"", params), mode);
+            assertNull(mode, recorder.appended);
+        }
     }
 }

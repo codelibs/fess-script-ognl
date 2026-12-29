@@ -12,6 +12,7 @@ Change an expression only if it does one of the following.
 | --- | --- | --- |
 | Calls any method of a `Method`, `Field` or `Constructor` object, such as `x.getClass().getMethod("length", null).invoke(x, null)` or `.getName()` on one | Fails: OGNL rejects these calls (CVE-2026-113730) | Call the method or read the property directly |
 | Assigns a property in a different case than its setter, such as `x.url = "..."` for `setURL` | Fails | The exact name: `x.URL = "..."` |
+| Assigns to a method that is not a setter, such as `x.append = "a"` for `append(String)` | Fails: assigning reaches only setters and fields | Call the method: `x.append("a")` |
 | Has a number without a leading zero right after `?`, such as `flag ?.5 : .1` | Syntax error, because `?.` is now the safe navigation operator | `flag ? 0.5 : 0.1` |
 | Evaluates a string as an expression over a missing value, such as `"a.b"(#root)` | Fails when `a` is `null` | `a.b` |
 | Has a `BigDecimal` literal with an enormous exponent, such as `1e999999999B` | Syntax error | A literal within range |

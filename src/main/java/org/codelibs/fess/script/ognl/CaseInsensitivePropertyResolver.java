@@ -31,7 +31,10 @@ import ognl.PropertyCandidate;
  * {@code author.emailaddress} into a failure. When the name as written finds no method, the
  * correctly cased name is looked up and OGNL's own resolution runs for that one, so nothing becomes
  * reachable that the correct spelling does not reach: {@code MemberAccess} and the blocked methods
- * apply as usual. Only reading is affected; assigning needs the exact name.
+ * apply as usual. Ignoring the case applies to reading only; assigning needs the exact name.
+ * <p>
+ * Assigning also reaches only setters and fields. OGNL would otherwise invoke a method that merely has
+ * the assigned name, and it does so without its blocked method list.
  */
 public class CaseInsensitivePropertyResolver extends DefaultPropertyResolver {
 
@@ -47,6 +50,9 @@ public class CaseInsensitivePropertyResolver extends DefaultPropertyResolver {
     @Override
     public List<PropertyCandidate> candidates(final Class<?> targetClass, final String propertyName, final PropertyAccessKind kind) {
         final List<PropertyCandidate> exact = super.candidates(targetClass, propertyName, kind);
+        if (kind == PropertyAccessKind.WRITE) {
+            return exact.stream().filter(c -> c.step() != PropertyCandidate.Step.LENIENT).toList();
+        }
         if (kind != PropertyAccessKind.READ || exact.stream().anyMatch(c -> c.step() != PropertyCandidate.Step.FIELD)) {
             return exact;
         }
