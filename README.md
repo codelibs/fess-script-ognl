@@ -157,6 +157,9 @@ Watch for:
 - **No statements or control flow.** No `if`/`for`/`while`, no multi-statement blocks. Use the
   ternary operator (`cond ? a : b`) for conditionals.
 - **No Elvis operator (`?:`).** `value ?: "default"` is not supported.
+- **`size`, `keys`, `keySet`, `values` and `isEmpty` on a map.** A map that has such a key returns
+  its value, so `file.size` is the size of the file. Otherwise the name asks the map itself, as in
+  `map.isEmpty`; `map.size()` always does.
 - **Safe navigation (`?.`) is rarely needed, and differs from Groovy's.** Properties of `null` are
   already `null`. To call a method on a value that may be `null`, the `?.` has to be the last step of
   the chain, where it covers the whole chain: `a.b?.toString()` works, `a?.toString().length()` does

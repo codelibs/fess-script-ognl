@@ -106,6 +106,7 @@ public class OgnlEngine extends AbstractScriptEngine {
     static {
         // applies to every evaluation by the OGNL bundled in this plugin
         OgnlRuntime.setPropertyResolver(new CaseInsensitivePropertyResolver());
+        OgnlRuntime.setPropertyAccessor(Map.class, new FessMapPropertyAccessor());
     }
 
     /**

@@ -6,6 +6,11 @@ The plugin now uses OGNL 3.4.19 instead of 3.4.7. No setting changes. Properties
 (`null`) values are still `null`, and reading a property still ignores the case of its name (for
 example `file.owned_by.id` for a `getID()` method).
 
+A map that has a `size`, `keys`, `keySet`, `values` or `isEmpty` key now returns its value. Before,
+these names described the map, so `content_length=file.size` indexed the number of entries of
+`file` instead of the size of the file. Re-crawl data stores that use such an expression with the
+script type `ognl`. To ask for the number of entries, write `file.size()`.
+
 Change an expression only if it does one of the following.
 
 | The expression | Since 15.11 | Write instead |
